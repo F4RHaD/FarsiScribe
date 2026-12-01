@@ -20,6 +20,7 @@ pub fn cmd_list_audio_devices() -> Result<Vec<AudioDevice>> {
 }
 
 pub fn list_devices() -> Vec<AudioDevice> {
+    use cpal::traits::{DeviceTrait, HostTrait};
     let mut out = Vec::new();
     let host = cpal::default_host();
     if let Some(dev) = host.default_input_device() {
@@ -66,7 +67,7 @@ pub fn start_mic_capture_detached(stream: &Arc<LiveStream>) -> Result<(MicCaptur
     let handle = std::thread::Builder::new()
         .name("mic-capture".into())
         .spawn(move || {
-            let res = mic_capture_worker(&samples, &active, &stop_for_thread);
+            let res = mic_capture_worker(samples, active, stop_for_thread);
             if let Err(e) = res {
                 eprintln!("[farsiscribe] خطای ضبط میکروفون: {}", e);
             }
@@ -86,9 +87,9 @@ pub fn start_mic_capture_detached(stream: &Arc<LiveStream>) -> Result<(MicCaptur
 }
 
 fn mic_capture_worker(
-    samples: &Arc<parking_lot::Mutex<Vec<f32>>>,
-    active: &std::sync::atomic::AtomicBool,
-    stop_flag: &std::sync::atomic::AtomicBool,
+    samples: Arc<parking_lot::Mutex<Vec<f32>>>,
+    active: Arc<std::sync::atomic::AtomicBool>,
+    stop_flag: Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<()> {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use std::sync::atomic::Ordering;
@@ -175,7 +176,7 @@ pub fn start_system_capture(stream: &Arc<LiveStream>) -> Result<(SystemCaptureHa
         .spawn(move || {
             // خطاها فقط در لاگ دراپ می‌شوند؛ نخ ضبط نباید Result برگرداند
             // تا SystemCaptureHandle ساده و Send بماند.
-            if let Err(e) = run_loopback(&samples, &active, &stop_for_thread) {
+            if let Err(e) = run_loopback(samples, active, stop_for_thread) {
                 eprintln!("[farsiscribe] خطای ضبط سیستم: {}", e);
             }
         })
@@ -192,9 +193,9 @@ pub fn start_system_capture(stream: &Arc<LiveStream>) -> Result<(SystemCaptureHa
 
 #[cfg(windows)]
 fn run_loopback(
-    samples: &Arc<parking_lot::Mutex<Vec<f32>>>,
-    active: &std::sync::atomic::AtomicBool,
-    stop_flag: &std::sync::atomic::AtomicBool,
+    samples: Arc<parking_lot::Mutex<Vec<f32>>>,
+    active: Arc<std::sync::atomic::AtomicBool>,
+    stop_flag: Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<()> {
     use std::sync::atomic::Ordering;
 
