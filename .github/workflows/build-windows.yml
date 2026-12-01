@@ -113,7 +113,7 @@ jobs:
       - name: کپی DLLهای زمان‌اجرای CUDA
         shell: pwsh
         run: |
-          # این DLLها طبق bundle.resources در tauri.conf.json کنار exe نصب می‌شوند
+          # این DLLها با TAURI_CONFIG (در استپ بیلد) کنار exe باندل می‌شوند
           $dst = "src-tauri/cuda-dlls"
           New-Item -ItemType Directory -Force -Path $dst | Out-Null
           $libs = @(
@@ -151,6 +151,9 @@ jobs:
           GGML_CUDA_NO_VMM: 'ON'
           # نسل‌های nVidia: 75=RTX20xx، 80/86=RTX30xx، 89=RTX40xx، 90=RTX50xx (+PTX برای آینده)
           CMAKE_CUDA_ARCHITECTURES: '75;80;86;89;90-real;90-virtual'
+          # باندل DLLهای CUDA فقط در همین job (در tauri.conf.json نیست چون
+          # در بیلد CPU پوشهٔ cuda-dlls خالی است و glob خطا می‌دهد)
+          TAURI_CONFIG: '{"bundle":{"resources":{"cuda-dlls/*.dll":""}}}'
         with:
           projectPath: .
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
