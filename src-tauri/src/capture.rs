@@ -4,8 +4,7 @@ use crate::model_manager::LiveStream;
 use farsiscribe_core::error::{Error, Result};
 use std::sync::Arc;
 
-// متدهای default_input_device و غیره روی trait هستند و باید import شوند
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+// متدهای default_input_device و غیره در worker های هر پلتفرم import می‌شوند
 
 /// دستگاه صوتی برای UI
 #[derive(Debug, Clone, serde::Serialize)]
@@ -39,8 +38,61 @@ pub fn list_devices() -> Vec<AudioDevice> {
     out
 }
 
-/// شروع ضبط میکروفون با cpal
-pub fn start_mic_capture(stream: &Arc<LiveStream>) -> Result<(cpal::Stream, u32)> {
+/// هندل توقف ضبط میکروفون — Stream عمداً !Send است، پس در نخ خودش
+/// ساخته/نگه‌داری می‌شود و از طریق این هندل (Send) کنترل می‌شود.
+pub struct MicCaptureHandle {
+    stop: Arc<std::sync::atomic::AtomicBool>,
+    done: std::sync::mpsc::Receiver<()>,
+}
+
+impl MicCaptureHandle {
+    /// توقف ضبط و بستن جریان در نخ خودش
+    pub fn stop(self) {
+        self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        // منتظر می‌مانیم تا نخ، Stream را drop کند (سمپل‌های آخر هم می‌رسند)
+        let _ = self.done.recv_timeout(std::time::Duration::from_secs(2));
+    }
+}
+
+/// شروع ضبط میکروفون؛ Stream داخل نخ اختصاصی ساخته و نگه داشته می‌شود
+/// (cpal::Stream عمداً !Send است و نمی‌تواند بین نخ‌ها جابجا شود).
+pub fn start_mic_capture_detached(stream: &Arc<LiveStream>) -> Result<(MicCaptureHandle, u32)> {
+    let samples = stream.samples.clone();
+    let active = stream.active.clone();
+    let stop_flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stop_for_thread = stop_flag.clone();
+    let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+
+    let handle = std::thread::Builder::new()
+        .name("mic-capture".into())
+        .spawn(move || {
+            let res = mic_capture_worker(&samples, &active, &stop_for_thread);
+            if let Err(e) = res {
+                eprintln!("[farsiscribe] خطای ضبط میکروفون: {}", e);
+            }
+            // اعلام پایان؛ Stream اینجا (در همین نخ) drop شده است
+            let _ = done_tx.send(());
+        })
+        .map_err(|e| Error::Audio(format!("ساخت نخ ضبط میکروفون: {}", e)))?;
+
+    let _ = handle; // نخ جدا اجرا می‌شود؛ اطلاع از پایان از طریق done_rx
+    Ok((
+        MicCaptureHandle {
+            stop: stop_flag,
+            done: done_rx,
+        },
+        0, // sample rate بعد از اولین callback مشخص می‌شود؛ پردازشگر از خود stream می‌خواند
+    ))
+}
+
+fn mic_capture_worker(
+    samples: &Arc<parking_lot::Mutex<Vec<f32>>>,
+    active: &std::sync::atomic::AtomicBool,
+    stop_flag: &std::sync::atomic::AtomicBool,
+) -> Result<()> {
+    use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+    use std::sync::atomic::Ordering;
+
     let host = cpal::default_host();
     let device = host
         .default_input_device()
@@ -50,14 +102,10 @@ pub fn start_mic_capture(stream: &Arc<LiveStream>) -> Result<(cpal::Stream, u32)
         .default_input_config()
         .map_err(|e| Error::Audio(format!("پیکربندی میکروفون: {}", e)))?;
 
-    let sr = config.sample_rate().0;
     let channels = config.channels() as usize;
 
-    let samples = stream.samples.clone();
-    let active = stream.active.clone();
-
     let data_cb = move |data: &[f32], _: &cpal::InputCallbackInfo| {
-        if !active.load(std::sync::atomic::Ordering::Relaxed) {
+        if !active.load(Ordering::Relaxed) {
             return;
         }
         let mono = if channels > 1 {
@@ -75,7 +123,13 @@ pub fn start_mic_capture(stream: &Arc<LiveStream>) -> Result<(cpal::Stream, u32)
         .map_err(|e| Error::Audio(format!("ساخت جریان میکروفون: {}", e)))?;
     s.play()
         .map_err(|e| Error::Audio(format!("شروع میکروفون: {}", e)))?;
-    Ok((s, sr))
+
+    // Stream اینجا نگه داشته می‌شود تا stop شود؛ بعد در همین نخ drop می‌گردد
+    while !stop_flag.load(Ordering::Relaxed) {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    drop(s);
+    Ok(())
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -144,34 +198,32 @@ fn run_loopback(
 ) -> Result<()> {
     use std::sync::atomic::Ordering;
 
-    wasapi::initialize_mta()
-        .ok()
-        .map_err(|e| Error::Audio(format!("راه‌اندازی WASAPI: {}", e)))?;
+    wasapi::initialize_mta();
 
-    let enumerator = wasapi::DeviceEnumerator::new()
-        .map_err(|e| Error::Audio(format!("شمارش دستگاه‌ها: {}", e)))?;
-    let device = enumerator
-        .get_default_device(wasapi::Direction::Render)
+    // دستگاه خروجی پیش‌فرض (Render) — در حالت loopback از آن Capture می‌گیریم
+    let device = wasapi::get_default_device(&wasapi::Direction::Render)
         .map_err(|e| Error::Audio(format!("دستگاه خروجی پیش‌فرض: {}", e)))?;
 
     let mut audio_client = device
         .get_iaudioclient()
         .map_err(|e| Error::Audio(format!("گرفتن AudioClient: {}", e)))?;
 
-    // f32 48kHz stereo؛ autoconvert باعث می‌شود موتور صدا فرمت را تبدیل کند
+    // f32 48kHz stereo؛ convert=true باعث می‌شود موتور صدا فرمت را خودش تبدیل کند
     let desired =
         wasapi::WaveFormat::new(32, 32, &wasapi::SampleType::Float, 48_000, 2, None);
-    let (def_time, _min_time) = audio_client
-        .get_device_period()
+    let (def_period, _min_period) = audio_client
+        .get_periods()
         .map_err(|e| Error::Audio(format!("دورهٔ دستگاه: {}", e)))?;
 
-    // دستگاه Render + جهت Capture = loopback
-    let mode = wasapi::StreamMode::PollingShared {
-        autoconvert: true,
-        buffer_duration_hns: def_time,
-    };
+    // Render + Capture + Shared + AUDCLNT_STREAMFLAGS_LOOPBACK = ضبط خروجی سیستم
     audio_client
-        .initialize_client(&desired, wasapi::Direction::Capture, mode, None)
+        .initialize_client(
+            &desired,
+            def_period,
+            &wasapi::Direction::Capture,
+            &wasapi::ShareMode::Shared,
+            true,
+        )
         .map_err(|e| Error::Audio(format!("راه‌اندازی loopback: {}", e)))?;
 
     let capture_client = audio_client

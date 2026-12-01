@@ -29,15 +29,17 @@ pub struct AppState {
     pub last_result: Mutex<Option<TranscriptResult>>,
 }
 
-/// جلسهٔ ضبط زنده
+/// جلسهٔ ضبط زنده — تمام فیلدها Send هستند (Stream های cpal/WASAPI
+/// داخل نخ‌های اختصاصی خودشان زندگی می‌کنند و با هندل کنترل می‌شوند)
 pub struct LiveSession {
     pub stream: Arc<model_manager::LiveStream>,
-    /// جریان cpal (mic) — !Send است، در AppState نگه داشته می‌شود و
-    /// در همان نخِ cmd_stop_live که spawn_blocking اجرا می‌شود drop می‌گردد.
-    pub mic_stream: Option<cpal::Stream>,
-    /// توقف ضبط سیستم (فقط ویندوز)؛ نخ WASAPI خودش JoinHandle دارد و Send است
+    /// ضبط میکروفون (همهٔ پلتفرم‌ها) — نخ اختصاصی
+    pub mic: Option<capture::MicCaptureHandle>,
+    /// ضبط صدای سیستم (فقط ویندوز) — نخ WASAPI loopback
     #[cfg(windows)]
     pub system_handle: Option<capture::SystemCaptureHandle>,
+    /// نرخ نمونه‌برداری منبع (برای پردازشگر زنده)
+    pub sample_rate: u32,
     /// گزینه‌های قوانین جلسه (برای پردازش پایانی)
     pub opts: RulesOptions,
 }
@@ -245,26 +247,26 @@ async fn cmd_start_live(
 
     let mut session = LiveSession {
         stream: stream.clone(),
-        mic_stream: None,
+        mic: None,
         #[cfg(windows)]
         system_handle: None,
+        sample_rate: 48_000,
         opts: opts.clone(),
     };
 
-    let sr: u32 = match source.as_str() {
+    match source.as_str() {
         "mic" => {
-            // cpal::Stream عمداً !Send است؛ در AppState (این نخ) می‌ماند و
-            // در cmd_stop_live (spawn_blocking) درست drop می‌شود.
-            let (s, sr) = capture::start_mic_capture(&stream)?;
-            session.mic_stream = Some(s);
-            sr
+            // cpal::Stream عمداً !Send است؛ در نخ اختصاصی خودش ساخته و
+            // نگه‌داری می‌شود و MicCaptureHandle (Send) کنترلش می‌دهد.
+            let (handle, _) = capture::start_mic_capture_detached(&stream)?;
+            session.mic = Some(handle);
         }
         "system" => {
             #[cfg(windows)]
             {
                 let (handle, sr) = capture::start_system_capture(&stream)?;
                 session.system_handle = Some(handle);
-                sr
+                session.sample_rate = sr;
             }
             #[cfg(not(windows))]
             {
@@ -274,8 +276,9 @@ async fn cmd_start_live(
             }
         }
         _ => return Err(Error::InvalidInput(format!("منبع ناشناخته: {}", source))),
-    };
+    }
 
+    let sr = session.sample_rate;
     *state.live.lock() = Some(session);
 
     // حلقهٔ پردازش زنده
@@ -298,26 +301,26 @@ async fn cmd_stop_live(state: State<'_, AppState>) -> Result<TranscriptResult> {
         .active
         .store(false, std::sync::atomic::Ordering::Relaxed);
 
-    // توقف منابع ضبط — cpal::Stream !Send است، پس در نخ blocking drop می‌شود
     let LiveSession {
         stream,
-        mic_stream,
+        mic,
         #[cfg(windows)]
         system_handle,
+        sample_rate,
         opts,
     } = session;
-    let system_samples = stream.samples.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        drop(mic_stream);
-        #[cfg(windows)]
-        if let Some(h) = system_handle {
-            h.stop();
-        }
-    })
-    .await
-    .map_err(|e| Error::Internal(e.to_string()))?;
 
-    let samples = system_samples.lock().clone();
+    // توقف منابع ضبط — هر دو هندل Send هستند و JoinHandle هایشان
+    // Stream را در نخ خودشان به‌درستی drop می‌کنند
+    if let Some(h) = mic {
+        h.stop();
+    }
+    #[cfg(windows)]
+    if let Some(h) = system_handle {
+        h.stop();
+    }
+
+    let samples = stream.samples.lock().clone();
     let empty = TranscriptResult {
         paragraphs: vec![],
         segments: vec![],
@@ -332,7 +335,7 @@ async fn cmd_stop_live(state: State<'_, AppState>) -> Result<TranscriptResult> {
     let eng = g
         .as_mut()
         .ok_or_else(|| Error::Internal("موتور بارگذاری نشده".into()))?;
-    let segs = eng.transcribe_chunk(&samples, 48_000)?;
+    let segs = eng.transcribe_chunk(&samples, sample_rate)?;
 
     let result = RulesEngine::new(opts).process(&segs);
     *state.last_result.lock() = Some(result.clone());

@@ -108,7 +108,9 @@ jobs:
         with:
           cuda: '12.4.1'
           method: 'network'
-          sub-packages: '["nvcc", "cublas", "cublas_dev", "cudart"]'
+          # visual_studio_integration لازم است تا CMake بتواند nvcc را
+          # از داخل Visual Studio پیدا کند (CMAKE_CUDA_COMPILER)
+          sub-packages: '["nvcc", "cublas", "cublas_dev", "cudart", "visual_studio_integration"]'
 
       - name: کپی DLLهای زمان‌اجرای CUDA
         shell: pwsh
