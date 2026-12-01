@@ -35,8 +35,10 @@ cpal = "0.15"
 wasapi = "0.15"
 
 [features]
-# شتاب GPU با Vulkan (در بیلد ویندوز از CLI فعال می‌شود)
-default = ["vulkan"]
+# شتاب GPU اختیاری است: برای بیلد با GPU از CLI:
+#   npm run tauri build -- --features vulkan
+# نیازمند Vulkan SDK نصب‌شده (متغیر VULKAN_SDK) در زمان بیلد است.
+default = []
 vulkan = ["farsiscribe-core/vulkan"]
 
 [profile.release]

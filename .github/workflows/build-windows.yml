@@ -40,6 +40,9 @@ jobs:
   build-windows:
     name: 🔨 بیلد ویندوز
     needs: test-core
+    # لازم برای ساخت Release و آپلود فایل‌ها (GITHUB_TOKEN پیش‌فرض فقط‌خواندنی است)
+    permissions:
+      contents: write
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -74,8 +77,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: .
-          tagName: ${{ github.ref_name }}-win
-          releaseName: "FarsiScribe ${{ github.ref_name }} (Windows x64)"
+          # فقط وقتی تگ v* پوش شده باشد Release ساخته می‌شود
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+          releaseName: "FarsiScribe ${{ github.ref_name }}"
           releaseDraft: true
           prerelease: false
           args: --target x86_64-pc-windows-msvc
