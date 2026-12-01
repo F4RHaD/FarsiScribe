@@ -1,0 +1,46 @@
+[package]
+name = "farsiscribe"
+version = "0.1.0"
+description = "FarsiScribe — تبدیل گفتار فارسی به متن، آفلاین و دقیق، طبق شیوه‌نامهٔ GoTranscript"
+authors = ["FarsiScribe"]
+edition = "2021"
+rust-version = "1.82"
+
+[lib]
+name = "farsiscribe_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+farsiscribe-core = { path = "../core" }
+
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-notification = "2"
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+parking_lot = "0.12"
+reqwest = { version = "0.12", features = ["blocking"] }
+
+# ضبط میکروفون (در ویندوز از WASAPI-shared استفاده می‌کند)
+cpal = "0.15"
+
+# صدای سیستم — فقط ویندوز
+[target.'cfg(windows)'.dependencies]
+wasapi = "0.15"
+
+[features]
+# شتاب GPU با Vulkan (در بیلد ویندوز از CLI فعال می‌شود)
+default = ["vulkan"]
+vulkan = ["farsiscribe-core/vulkan"]
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3
+strip = true
