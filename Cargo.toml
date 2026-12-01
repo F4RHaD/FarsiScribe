@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["core", "src-tauri"]
+
+# تنظیمات مشترک بهینه‌سازی
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3
+strip = true

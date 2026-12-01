@@ -1,0 +1,22 @@
+# Rust — خروجی بیلد (Cargo.lock برای اپ کامیت می‌شود)
+target/
+
+# Node
+node_modules/
+dist/
+
+# Tauri کدهای تولیدی
+src-tauri/gen/
+
+# سیستم
+.DS_Store
+Thumbs.db
+*.log
+
+# مدل‌های Whisper (حجیم — هرگز در گیت نمی‌آیند)
+*.bin
+ggml-*.bin
+
+# IDE
+.vscode/
+.idea/
