@@ -32,7 +32,12 @@ pub struct AppState {
 /// جلسهٔ ضبط زنده
 pub struct LiveSession {
     pub stream: Arc<model_manager::LiveStream>,
-    pub stop: Box<dyn FnOnce() + Send>,
+    /// جریان cpal (mic) — !Send است، در AppState نگه داشته می‌شود و
+    /// در همان نخِ cmd_stop_live که spawn_blocking اجرا می‌شود drop می‌گردد.
+    pub mic_stream: Option<cpal::Stream>,
+    /// توقف ضبط سیستم (فقط ویندوز)؛ نخ WASAPI خودش JoinHandle دارد و Send است
+    #[cfg(windows)]
+    pub system_handle: Option<capture::SystemCaptureHandle>,
     /// گزینه‌های قوانین جلسه (برای پردازش پایانی)
     pub opts: RulesOptions,
 }
@@ -155,7 +160,7 @@ async fn cmd_transcribe_file(
             .ok_or_else(|| Error::Internal("موتور بارگذاری نشده".into()))?;
 
         let mut done = 0usize;
-        for (ci, chunk) in decoded.samples.chunks(chunk_len) {
+        for (ci, chunk) in decoded.samples.chunks(chunk_len).enumerate() {
             let mut segs = eng.transcribe(chunk)?;
             let offset_ms = (ci * chunk_len) as i64 * 1000 / 16_000;
             for s in &mut segs {
@@ -238,16 +243,28 @@ async fn cmd_start_live(
     let stream = Arc::new(model_manager::LiveStream::new(&source));
     stream.active.store(true, std::sync::atomic::Ordering::Relaxed);
 
-    let (stop_fn, sr): (Box<dyn FnOnce() + Send>, u32) = match source.as_str() {
+    let mut session = LiveSession {
+        stream: stream.clone(),
+        mic_stream: None,
+        #[cfg(windows)]
+        system_handle: None,
+        opts: opts.clone(),
+    };
+
+    let sr: u32 = match source.as_str() {
         "mic" => {
+            // cpal::Stream عمداً !Send است؛ در AppState (این نخ) می‌ماند و
+            // در cmd_stop_live (spawn_blocking) درست drop می‌شود.
             let (s, sr) = capture::start_mic_capture(&stream)?;
-            (Box::new(move || drop(s)), sr)
+            session.mic_stream = Some(s);
+            sr
         }
         "system" => {
             #[cfg(windows)]
             {
                 let (handle, sr) = capture::start_system_capture(&stream)?;
-                (Box::new(move || handle.stop()), sr)
+                session.system_handle = Some(handle);
+                sr
             }
             #[cfg(not(windows))]
             {
@@ -259,11 +276,7 @@ async fn cmd_start_live(
         _ => return Err(Error::InvalidInput(format!("منبع ناشناخته: {}", source))),
     };
 
-    *state.live.lock() = Some(LiveSession {
-        stream: stream.clone(),
-        stop: stop_fn,
-        opts: opts.clone(),
-    });
+    *state.live.lock() = Some(session);
 
     // حلقهٔ پردازش زنده
     let app2 = app.clone();
@@ -284,9 +297,27 @@ async fn cmd_stop_live(state: State<'_, AppState>) -> Result<TranscriptResult> {
         .stream
         .active
         .store(false, std::sync::atomic::Ordering::Relaxed);
-    (session.stop)();
 
-    let samples = session.stream.samples.lock().clone();
+    // توقف منابع ضبط — cpal::Stream !Send است، پس در نخ blocking drop می‌شود
+    let LiveSession {
+        stream,
+        mic_stream,
+        #[cfg(windows)]
+        system_handle,
+        opts,
+    } = session;
+    let system_samples = stream.samples.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        drop(mic_stream);
+        #[cfg(windows)]
+        if let Some(h) = system_handle {
+            h.stop();
+        }
+    })
+    .await
+    .map_err(|e| Error::Internal(e.to_string()))?;
+
+    let samples = system_samples.lock().clone();
     let empty = TranscriptResult {
         paragraphs: vec![],
         segments: vec![],
@@ -303,7 +334,7 @@ async fn cmd_stop_live(state: State<'_, AppState>) -> Result<TranscriptResult> {
         .ok_or_else(|| Error::Internal("موتور بارگذاری نشده".into()))?;
     let segs = eng.transcribe_chunk(&samples, 48_000)?;
 
-    let result = RulesEngine::new(session.opts).process(&segs);
+    let result = RulesEngine::new(opts).process(&segs);
     *state.last_result.lock() = Some(result.clone());
     Ok(result)
 }
@@ -364,13 +395,3 @@ fn cmd_preview_rules(text: String, opts: RulesOptions) -> Result<String> {
         .map(|p| p.text.clone())
         .unwrap_or_default())
 }
-
-// Tauri command برای cmd_delete_model باید امضای Tauri داشته باشد
-pub(crate) mod cmd_glue {
-    use super::*;
-    #[tauri::command]
-    pub fn delete_model(model_id: String) -> Result<()> {
-        model_manager::delete_model(&model_id)
-    }
-}
-pub use cmd_glue::delete_model;

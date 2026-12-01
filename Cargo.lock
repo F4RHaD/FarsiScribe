@@ -1102,6 +1102,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "cpal",
+ "dirs 6.0.0",
  "farsiscribe-core",
  "parking_lot",
  "reqwest 0.12.28",

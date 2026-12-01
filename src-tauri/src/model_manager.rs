@@ -103,9 +103,10 @@ pub fn download_model(app: &tauri::AppHandle, model_id: &str) -> Result<PathBuf>
     let app = app.clone();
     let model_id_owned = model_id.to_string();
     let (tx, rx) = std::sync::mpsc::channel::<DownloadEvent>();
+    let dest_for_thread = dest.clone();
 
     let handle = std::thread::spawn(move || -> Result<()> {
-        blocking_download(&url, &dest, info.size_mb * 1024 * 1024, &tx)
+        blocking_download(&url, &dest_for_thread, info.size_mb * 1024 * 1024, &tx)
     });
 
     loop {
