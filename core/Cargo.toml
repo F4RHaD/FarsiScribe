@@ -1,0 +1,25 @@
+[package]
+name = "farsiscribe-core"
+version = "0.1.0"
+edition = "2021"
+description = "هستهٔ منطق FarsiScribe: قوانین GoTranscript، دیکود صدا، موتور Whisper"
+license = "MIT"
+
+[dependencies]
+whisper-rs = "0.16"
+hound = "3.5"
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+dirs = "6"
+
+[dev-dependencies]
+tempfile = "3"
+
+[features]
+default = []
+vulkan = ["whisper-rs/vulkan"]
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3
