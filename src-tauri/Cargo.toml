@@ -35,11 +35,15 @@ cpal = "0.15"
 wasapi = "0.15"
 
 [features]
-# شتاب GPU اختیاری است: برای بیلد با GPU از CLI:
-#   npm run tauri build -- --features vulkan
-# نیازمند Vulkan SDK نصب‌شده (متغیر VULKAN_SDK) در زمان بیلد است.
+# بیلد عمومی (CPU): همه‌جا کار می‌کند — پیش‌فرض
+# شتاب GPU اختیاری است و از CLI فعال می‌شود:
+#   Vulkan (NVIDIA/AMD/Intel):  npm run tauri build -- --features vulkan
+#     → نیازمند Vulkan SDK نصب‌شده (متغیر VULKAN_SDK) در زمان بیلد
+#   CUDA (فقط کارت‌های NVIDIA):  npm run tauri build -- --features cuda
+#     → نیازمند CUDA Toolkit (متغیر CUDA_PATH) در زمان بیلد
 default = []
 vulkan = ["farsiscribe-core/vulkan"]
+cuda = ["farsiscribe-core/cuda"]
 
 [profile.release]
 lto = true

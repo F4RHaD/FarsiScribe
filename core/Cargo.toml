@@ -18,6 +18,7 @@ tempfile = "3"
 [features]
 default = []
 vulkan = ["whisper-rs/vulkan"]
+cuda = ["whisper-rs/cuda"]
 
 [profile.release]
 lto = true
