@@ -179,7 +179,9 @@ jobs:
           CMAKE_CUDA_ARCHITECTURES: '75;86;89;120'
           # باندل DLLهای CUDA فقط در همین job (در tauri.conf.json نیست چون
           # در بیلد CPU پوشهٔ cuda-dlls خالی است و glob خطا می‌دهد)
-          TAURI_CONFIG: '{"bundle":{"resources":{"cuda-dlls/*.dll":""}}}'
+          # productName جدا => نام فایل ریلیز جدا: FarsiScribe-CUDA_0.1.2_*
+          # (وگرنه فایل CUDA روی فایل CPU در درفت ریلیز نوشته می‌شود)
+          TAURI_CONFIG: '{"productName":"FarsiScribe-CUDA","bundle":{"resources":{"cuda-dlls/*.dll":""}}}'
         with:
           projectPath: .
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
