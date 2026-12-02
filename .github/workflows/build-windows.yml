@@ -138,7 +138,7 @@ jobs:
       - name: کپی DLLهای زمان‌اجرای CUDA
         shell: pwsh
         run: |
-          # این DLLها با TAURI_CONFIG (در استپ بیلد) کنار exe باندل می‌شوند
+          # این DLLها با فایل cuda-bundle.json (پرچم --config در استپ بیلد) کنار exe باندل می‌شوند
           $dst = "src-tauri/cuda-dlls"
           New-Item -ItemType Directory -Force -Path $dst | Out-Null
           # اسم DLLهای ران‌تایم در CUDA 13 به *_13.dll تغییر کرده است
@@ -166,6 +166,22 @@ jobs:
 
       # رانر گیت‌هاب GPU ندارد؛ GGML_CUDA_NO_VMM لینک مستقیم درایور را حذف می‌کند
       # و CMAKE_CUDA_ARCHITECTURES معماری‌های ثابت RTX را می‌سازد.
+      - name: ساخت config باندل CUDA
+        shell: pwsh
+        run: |
+          # TAURI_CONFIG (env) فقط در build script خوانده می‌شود، نه در خود
+          # باندلر؛ باندلر فقط فایل config و پرچم --config را می‌فهمد.
+          # پس یک فایل JSON می‌سازیم و با --config به tauri build می‌دهیم.
+          # productName جدا => نام فایل ریلیز جدا: FarsiScribe-CUDA_0.1.2_*
+          # (وگرنه فایل CUDA روی فایل CPU در درفت ریلیز نوشته می‌شود)
+          @'
+          {
+            "productName": "FarsiScribe-CUDA",
+            "bundle": { "resources": { "cuda-dlls/*.dll": "" } }
+          }
+          '@ | Out-File -Encoding utf8NoBOM src-tauri/cuda-bundle.json
+          Get-Content src-tauri/cuda-bundle.json
+
       - name: بیلد Tauri با CUDA (NSIS + MSI)
         uses: tauri-apps/tauri-action@v0
         env:
@@ -177,15 +193,10 @@ jobs:
           # عدد بدون پسوند = کد ماشین + PTX همان نسل؛ CUDA 13 حداقل 75 را می‌پذیرد
           # (نسل‌های قدیمی‌تر از 75 در CUDA 13 حذف شده‌اند)
           CMAKE_CUDA_ARCHITECTURES: '75;86;89;120'
-          # باندل DLLهای CUDA فقط در همین job (در tauri.conf.json نیست چون
-          # در بیلد CPU پوشهٔ cuda-dlls خالی است و glob خطا می‌دهد)
-          # productName جدا => نام فایل ریلیز جدا: FarsiScribe-CUDA_0.1.2_*
-          # (وگرنه فایل CUDA روی فایل CPU در درفت ریلیز نوشته می‌شود)
-          TAURI_CONFIG: '{"productName":"FarsiScribe-CUDA","bundle":{"resources":{"cuda-dlls/*.dll":""}}}'
         with:
           projectPath: .
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           releaseName: "FarsiScribe ${{ github.ref_name }}"
           releaseDraft: true
           prerelease: false
-          args: --target x86_64-pc-windows-msvc --features cuda
+          args: --target x86_64-pc-windows-msvc --features cuda --config src-tauri/cuda-bundle.json
