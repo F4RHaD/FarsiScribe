@@ -88,7 +88,10 @@ jobs:
     needs: test-core
     permissions:
       contents: write
-    runs-on: windows-latest
+    # windows-latest از ۲۰۲۶ ایمیج windows-2025-vs2026 با MSVC 14.52 است و
+    # cudafe++ در CUDA 13.3 با آن کرش می‌کند (0xC0000005). ایمیج windows-2022
+    # هنوز VS2022 (MSVC 14.44) دارد که کامپایلر میزبان رسمی CUDA 13.3 است.
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
 
@@ -106,8 +109,8 @@ jobs:
       - name: نصب CUDA Toolkit (فقط برای کامپایل)
         uses: Jimver/cuda-toolkit@v0.2.36
         with:
-          # CUDA 13.3 خانوادهٔ ۱۳ است که Visual Studio 2026 (رانر فعلی
-          # گیت‌هاب) را رسمی پشتیبانی می‌کند؛ 12.4 فقط تا VS2022
+          # CUDA 13.3 = آخرین نسخه‌ای که Jimver/cuda-toolkit نصب می‌کند و
+          # کامپایلر میزبان رسمی‌اش VS2022 است (روی ایمیج windows-2022)
           cuda: '13.3.1'
           method: 'network'
           # crt و nvvm در CUDA 13 پکیج جدا شده‌اند؛ cublas_dev = هدرها و import lib
