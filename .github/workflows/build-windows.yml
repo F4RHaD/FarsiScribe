@@ -106,11 +106,31 @@ jobs:
       - name: نصب CUDA Toolkit (فقط برای کامپایل)
         uses: Jimver/cuda-toolkit@v0.2.36
         with:
-          cuda: '12.4.1'
+          # CUDA 13.3 خانوادهٔ ۱۳ است که Visual Studio 2026 (رانر فعلی
+          # گیت‌هاب) را رسمی پشتیبانی می‌کند؛ 12.4 فقط تا VS2022
+          cuda: '13.3.1'
           method: 'network'
+          # crt و nvvm در CUDA 13 پکیج جدا شده‌اند؛ cublas_dev = هدرها و import lib
           # visual_studio_integration لازم است تا CMake بتواند nvcc را
           # از داخل Visual Studio پیدا کند (CMAKE_CUDA_COMPILER)
-          sub-packages: '["nvcc", "cublas", "cublas_dev", "cudart", "visual_studio_integration"]'
+          sub-packages: '["nvcc", "nvvm", "crt", "cublas", "cublas_dev", "cudart", "visual_studio_integration"]'
+
+      - name: نصب هدرهای CCCL (cub/thrust برای ggml)
+        shell: pwsh
+        run: |
+          # در CUDA 13 هدرهای CCCL (شامل cub.cuh که ggml در sum.cu لازم دارد)
+          # از نصاب جدا شده‌اند؛ مثل llama.cpp از بستهٔ redist رسمی می‌گیریم
+          $url = 'https://developer.download.nvidia.com/compute/cuda/redist/cccl/windows-x86_64/cccl-windows-x86_64-13.3.3.4.1-archive.zip'
+          $tmp = "$env:RUNNER_TEMP\cccl"
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          curl.exe -sL $url -o "$tmp\cccl.zip"
+          Expand-Archive "$tmp\cccl.zip" -DestinationPath $tmp -Force
+          New-Item -ItemType Directory -Force -Path "$env:CUDA_PATH\include" | Out-Null
+          Copy-Item "$tmp\cccl-windows-x86_64-13.3.3.4.1-archive\include\cccl" "$env:CUDA_PATH\include\cccl" -Recurse -Force
+          if (-not (Test-Path "$env:CUDA_PATH\include\cccl\cub\cub.cuh")) {
+            Write-Error "cub.cuh not installed"; exit 1
+          }
+          Write-Host "cub.cuh OK"
 
       - name: کپی DLLهای زمان‌اجرای CUDA
         shell: pwsh
@@ -118,14 +138,13 @@ jobs:
           # این DLLها با TAURI_CONFIG (در استپ بیلد) کنار exe باندل می‌شوند
           $dst = "src-tauri/cuda-dlls"
           New-Item -ItemType Directory -Force -Path $dst | Out-Null
-          $libs = @(
-            "$env:CUDA_PATH/bin/cudart64_12.dll",
-            "$env:CUDA_PATH/bin/cublas64_12.dll",
-            "$env:CUDA_PATH/bin/cublasLt64_12.dll"
-          )
-          foreach ($l in $libs) {
-            if (Test-Path $l) { Copy-Item $l -Destination $dst -Force }
-            else { Write-Error "DLL not found: $l"; exit 1 }
+          # اسم DLLهای ران‌تایم در CUDA 13 به *_13.dll تغییر کرده است
+          $names = @("cudart64_13.dll", "cublas64_13.dll", "cublasLt64_13.dll")
+          foreach ($n in $names) {
+            $l = @("$env:CUDA_PATH/bin/$n", "$env:CUDA_PATH/bin/x64/$n") |
+                 Where-Object { Test-Path $_ } | Select-Object -First 1
+            if ($l) { Copy-Item $l -Destination $dst -Force }
+            else { Write-Error "DLL not found: $n"; exit 1 }
           }
           Get-ChildItem $dst
 
@@ -151,8 +170,10 @@ jobs:
           # تشخیص GPU حاضر در زمان بیلد را خاموش می‌کند (رانر GPU ندارد)
           SOURCE_DATE_EPOCH: '0'
           GGML_CUDA_NO_VMM: 'ON'
-          # نسل‌های nVidia: 75=RTX20xx، 80/86=RTX30xx، 89=RTX40xx، 90=RTX50xx (+PTX برای آینده)
-          CMAKE_CUDA_ARCHITECTURES: '75;80;86;89;90-real;90-virtual'
+          # نسل‌های nVidia: 75=RTX20xx، 86=RTX30xx، 89=RTX40xx، 120=RTX50xx (Blackwell)
+          # عدد بدون پسوند = کد ماشین + PTX همان نسل؛ CUDA 13 حداقل 75 را می‌پذیرد
+          # (نسل‌های قدیمی‌تر از 75 در CUDA 13 حذف شده‌اند)
+          CMAKE_CUDA_ARCHITECTURES: '75;86;89;120'
           # باندل DLLهای CUDA فقط در همین job (در tauri.conf.json نیست چون
           # در بیلد CPU پوشهٔ cuda-dlls خالی است و glob خطا می‌دهد)
           TAURI_CONFIG: '{"bundle":{"resources":{"cuda-dlls/*.dll":""}}}'

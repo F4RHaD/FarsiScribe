@@ -1098,7 +1098,7 @@ dependencies = [
 
 [[package]]
 name = "farsiscribe"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "cpal",
@@ -1118,7 +1118,7 @@ dependencies = [
 
 [[package]]
 name = "farsiscribe-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dirs 6.0.0",
  "hound",
