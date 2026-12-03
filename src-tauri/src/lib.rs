@@ -15,6 +15,7 @@ use std::sync::Arc;
 use tauri::{Emitter, Manager, State};
 
 mod capture;
+mod downloader;
 mod model_manager;
 
 // ══════════════════════════════════════════════════════════════════
@@ -59,6 +60,12 @@ pub fn run() {
             model_manager::list_models,
             cmd_download_model,
             model_manager::delete_model,
+            model_manager::pause_download,
+            model_manager::cancel_download,
+            model_manager::import_model,
+            model_manager::model_part_info,
+            model_manager::open_models_dir,
+            cmd_gpu_info,
             cmd_transcribe_file,
             cmd_start_live,
             cmd_stop_live,
@@ -95,6 +102,7 @@ async fn cmd_transcribe_file(
     path: String,
     opts: RulesOptions,
     model_id: String,
+    use_gpu: Option<bool>,
 ) -> Result<TranscriptResult> {
     use farsiscribe_core::engine::whisper_engine::{EngineConfig, WhisperEngine};
 
@@ -120,7 +128,7 @@ async fn cmd_transcribe_file(
         g.as_ref().map(|e| e.config.model_path == mp).unwrap_or(false)
     };
     if !loaded {
-        let cfg = EngineConfig { model_path: mp, ..Default::default() };
+        let cfg = EngineConfig { model_path: mp, use_gpu: use_gpu.unwrap_or(true), ..Default::default() };
         let eng = tauri::async_runtime::spawn_blocking(move || WhisperEngine::load(cfg))
             .await
             .map_err(|e| Error::Internal(e.to_string()))??;
@@ -206,6 +214,7 @@ async fn cmd_start_live(
     source: String,
     opts: RulesOptions,
     model_id: String,
+    use_gpu: Option<bool>,
 ) -> Result<()> {
     {
         let live = state.live.lock();
@@ -231,6 +240,7 @@ async fn cmd_start_live(
     if !loaded {
         let cfg = farsiscribe_core::engine::whisper_engine::EngineConfig {
             model_path: mp,
+            use_gpu: use_gpu.unwrap_or(true),
             ..Default::default()
         };
         let eng = tauri::async_runtime::spawn_blocking(move || {
@@ -397,4 +407,67 @@ fn cmd_preview_rules(text: String, opts: RulesOptions) -> Result<String> {
         .first()
         .map(|p| p.text.clone())
         .unwrap_or_default())
+}
+
+// ══════════════════════════════════════════════════════════════════
+//                        شناسایی GPU
+// ══════════════════════════════════════════════════════════════════
+
+/// اطلاعات GPU و backend فعال: نام کارت گرافیک + آیا این بیلد GPU دارد
+#[tauri::command]
+fn cmd_gpu_info() -> Result<serde_json::Value> {
+    Ok(gpu_info())
+}
+
+/// جمع‌آوری اطلاعات گرافیک (بدون وابستگی خارجی — WMI در ویندوز)
+fn gpu_info() -> serde_json::Value {
+    let gpu_backend = if cfg!(feature = "cuda") {
+        "cuda"
+    } else if cfg!(feature = "vulkan") {
+        "vulkan"
+    } else {
+        "cpu"
+    };
+
+    // نام کارت گرافیک از WMI (فقط ویندوز)
+    let mut gpu_name = String::new();
+    #[cfg(windows)]
+    {
+        use std::process::Command;
+        if let Ok(out) = Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-Command",
+                "(Get-CimInstance Win32_VideoController | Select-Object -First 1).Name",
+            ])
+            .output()
+        {
+            if out.status.success() {
+                gpu_name = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        if let Ok(out) = std::process::Command::new("sh")
+            .args(["-c", "lspci | grep -i 'vga\|3d' | head -1 | sed 's/.*: //'"])
+            .output()
+        {
+            if out.status.success() {
+                gpu_name = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            }
+        }
+    }
+
+    // تعداد هسته‌های منطقی CPU
+    let cores = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1);
+
+    serde_json::json!({
+        "gpuBackend": gpu_backend,          // cuda | vulkan | cpu (این بیلد)
+        "gpuName": gpu_name,                 // نام کارت گرافیک سیستم
+        "hasGpuBuild": gpu_backend != "cpu", // آیا بیلد فعلی GPU دارد
+        "cpuCores": cores,
+    })
 }

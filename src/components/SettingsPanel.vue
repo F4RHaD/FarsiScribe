@@ -1,13 +1,55 @@
 <script setup lang="ts">
-import { ref, watch, computed } from "vue";
+import { ref, watch, computed, onMounted } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 
 const opts = defineModel<{ opts: Record<string, unknown> }>("opts");
 
+// ── سخت‌افزار ──
+interface GpuInfo {
+  gpuBackend: string;
+  gpuName: string;
+  hasGpuBuild: boolean;
+  cpuCores: number;
+}
+const gpu = ref<GpuInfo | null>(null);
+const useGpu = ref<boolean>(
+  (localStorage.getItem("farsiscribe:useGpu") ?? "true") === "true"
+);
+
+onMounted(async () => {
+  try {
+    gpu.value = await invoke<GpuInfo>("cmd_gpu_info");
+  } catch {
+    gpu.value = { gpuBackend: "cpu", gpuName: "", hasGpuBuild: false, cpuCores: 1 };
+  }
+  emitGpu();
+});
+
+watch(useGpu, () => {
+  localStorage.setItem("farsiscribe:useGpu", String(useGpu.value));
+  emitGpu();
+});
+
+const emit = defineEmits<{ "gpu-change": [useGpu: boolean] }>();
+function emitGpu() {
+  emit("gpu-change", useGpu.value);
+}
+
+const backendLabel = computed(() => {
+  switch (gpu.value?.gpuBackend) {
+    case "cuda": return "CUDA (nVidia)";
+    case "vulkan": return "Vulkan";
+    default: return "CPU";
+  }
+});
+
+const gpuAvailable = computed(
+  () => !!gpu.value?.hasGpuBuild && !!gpu.value?.gpuName
+);
+
+// ── قوانین ──
 const previewIn = ref("سلام! امروز 3 نفر اومدن و بزرگتر از 25 درصد کتابها رو میبینن");
 const previewOut = ref("");
-
-const sampleDefault = "سلام! امروز 3 نفر اومدن و بزرگتر از 25 درصد کتابها رو میبینن";
 
 async function runPreview() {
   try {
@@ -22,7 +64,7 @@ async function runPreview() {
 
 watch(
   () => opts.value.opts,
-  () => runPreview(), 
+  () => runPreview(),
   { deep: true }
 );
 
@@ -31,6 +73,40 @@ runPreview();
 
 <template>
   <div class="card">
+    <h3>🖥️ پردازنده و کارت گرافیک</h3>
+    <p class="hint" style="margin-bottom: 14px">
+      انتخاب دستگاه پردازش برای تشخیص گفتار. GPU سرعت را چند برابر می‌کند؛
+      CPU روی همهٔ سیستم‌ها کار می‌کند.
+    </p>
+
+    <div class="hw-box">
+      <div class="hw-row">
+        <span class="lbl">کارت گرافیک شناسایی‌شده</span>
+        <strong>{{ gpu?.gpuName || "…" }}</strong>
+      </div>
+      <div class="hw-row">
+        <span class="lbl">موتور این نسخه</span>
+        <strong>{{ backendLabel }}</strong>
+        <span v-if="!gpu?.hasGpuBuild" class="hint" style="margin-inline-start: 6px">
+          (نسخهٔ CPU — برای GPU نسخهٔ CUDA را نصب کنید)
+        </span>
+      </div>
+      <div class="hw-row">
+        <span class="lbl">هسته‌های CPU</span>
+        <strong>{{ gpu?.cpuCores ?? "…" }}</strong>
+      </div>
+
+      <div class="switch-row" style="margin-top: 10px">
+        <span class="lbl">استفاده از GPU<small v-if="gpuAvailable">وقتی فعال باشد، تشخیص با کارت گرافیک انجام می‌شود</small><small v-else>در این نسخه/سیستم GPU در دسترس نیست — روی CPU اجرا می‌شود</small></span>
+        <label class="switch">
+          <input type="checkbox" v-model="useGpu" :disabled="!gpuAvailable" />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top: 14px">
     <h3>⚙️ قوانین ترانویسی (شیوه‌نامهٔ GoTranscript)</h3>
     <p class="hint" style="margin-bottom: 16px">
       این گزینه‌ها نحوهٔ اعمال قوانین GoTranscript فارسی روی خروجی را کنترل می‌کنند.

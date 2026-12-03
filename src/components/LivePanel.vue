@@ -6,6 +6,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 const props = defineProps<{
   rulesOpts: Record<string, unknown>;
   modelId: string;
+  useGpu: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -48,6 +49,7 @@ async function start() {
       source: source.value,
       opts: props.rulesOpts,
       modelId: props.modelId,
+      useGpu: props.useGpu,
     });
     recording.value = true;
     timer = window.setInterval(() => (elapsed.value += 1), 1000);

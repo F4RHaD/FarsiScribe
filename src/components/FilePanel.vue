@@ -6,6 +6,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 const props = defineProps<{
   rulesOpts: Record<string, unknown>;
   modelId: string;
+  useGpu: boolean;
   busy: boolean;
 }>();
 
@@ -37,18 +38,31 @@ async function pickFile() {
 
 async function onDrop(e: DragEvent) {
   dragOver.value = false;
+  // روش ۱: مسیر کامل از WebKitPath (کروم/وب‌ویو)
   const files = e.dataTransfer?.files;
   if (files && files.length > 0) {
-    // در Tauri مسیر فایل از طریق WebKitPath قابل دسترسی است
     const p = (files[0] as unknown as { path?: string }).path;
-    if (p) filePath.value = p;
-    else showToastFallback();
+    if (p) {
+      filePath.value = p;
+      return;
+    }
   }
+  // روش ۲: در Tauri v2 مسیر از طریق text/plain (file:// URL) می‌آید
+  const text = e.dataTransfer?.getData("text/plain");
+  if (text) {
+    const p = text.startsWith("file://") ? decodeURIComponent(text.replace(/^file:\/\//, "").replace(/\//g, "\\")) : text;
+    if (p && /\.[a-z0-9]{2,5}$/i.test(p)) {
+      filePath.value = p;
+      return;
+    }
+  }
+  // روش ۳: بدون مسیر — از دایالوگ سیستمی بخواه (مطمئن‌ترین راه)
+  showToastFallback();
 }
 
-function showToastFallback() {
-  filePath.value = "";
-  emit("error", "مسیر فایل قابل خواندن نبود؛ از دکمهٔ «انتخاب فایل» استفاده کنید.");
+async function showToastFallback() {
+  emit("error", "مسیر فایل رهاشده قابل خواندن نبود؛ حالا پنجرهٔ انتخاب فایل باز می‌شود…");
+  await pickFile();
 }
 
 async function start() {
@@ -59,6 +73,7 @@ async function start() {
       path: filePath.value,
       opts: props.rulesOpts,
       modelId: props.modelId,
+      useGpu: props.useGpu,
     });
     emit("done", result);
   } catch (e) {

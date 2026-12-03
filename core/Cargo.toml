@@ -8,6 +8,7 @@ license = "MIT"
 [dependencies]
 whisper-rs = "0.16"
 hound = "3.5"
+symphonia = { version = "0.5", features = ["mp3", "aac", "isomp4", "ogg", "flac", "wav", "pcm"] }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 dirs = "6"

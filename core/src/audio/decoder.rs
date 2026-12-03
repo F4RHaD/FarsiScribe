@@ -2,18 +2,24 @@
 //!
 //! استراتژی:
 //!   1) WAV → دکودر داخلی hound (سریع، بدون وابستگی)
-//!   2) MP3/M4A/FLAC/OGG/MP4/MKV/WEBM → اول تلاش برای دکود داخلی ساده،
-//!      در صورت شکست فولدبک به ffmpeg/ffprobe اگر در سیستم موجود بود
+//!   2) MP3/M4A/MP4/FLAC/OGG/OPUS/AAC → دکودر داخلی symphonia
+//!      (کاملاً آفلاین، بدون نیاز به ffmpeg)
+//!   3) فرمت‌های خاص (MKV/WEBM/AVI/MOV/WMA) → ffmpeg اگر در سیستم
+//!      موجود بود (فولدبک؛ ویدیوهای خالص معمولاً صدا در MP4 دارند که
+//!      symphonia می‌خواند)
 
 use crate::error::{Error, Result};
 use std::path::Path;
-use std::process::Command;
 
-/// فرمت‌های پشتیبانی‌شدهٔ داخلی
+/// فرمت‌های پشتیبانی‌شده
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AudioFormat {
     Wav,
-    Other,
+    /// فرمت‌هایی که symphonia می‌خواند (mp3/m4a/mp4/flac/ogg/opus/aac)
+    Symphonia,
+    /// فرمت‌های کانتینری که فقط ffmpeg می‌تواند (mkv/webm/avi/mov/wma)
+    FfmpegOnly,
+    Unknown,
 }
 
 /// تشخیص فرمت از پسوند
@@ -25,7 +31,13 @@ pub fn detect_format(path: &Path) -> AudioFormat {
         .as_deref()
     {
         Some("wav") | Some("wave") => AudioFormat::Wav,
-        _ => AudioFormat::Other,
+        Some("mp3") | Some("m4a") | Some("mp4") | Some("m4b") | Some("flac")
+        | Some("ogg") | Some("oga") | Some("opus") | Some("aac") | Some("adts") => {
+            AudioFormat::Symphonia
+        }
+        Some("mkv") | Some("webm") | Some("avi") | Some("mov") | Some("wmv") | Some("wma")
+        | Some("mpg") | Some("mpeg") | Some("ts") | Some("3gp") => AudioFormat::FfmpegOnly,
+        _ => AudioFormat::Unknown,
     }
 }
 
@@ -45,9 +57,26 @@ pub fn decode_file(path: &Path) -> Result<DecodedAudio> {
         )));
     }
 
+    // فایل‌های صفر بایت یا خیلی کوچک را زودتر رد کن
+    if let Ok(meta) = std::fs::metadata(path) {
+        if meta.len() < 1024 {
+            return Err(Error::Audio(
+                "فایل خیلی کوچک است؛ فایل صوتی معتبر انتخاب کنید.".into(),
+            ));
+        }
+    }
+
     match detect_format(path) {
         AudioFormat::Wav => decode_wav(path),
-        AudioFormat::Other => decode_with_ffmpeg(path),
+        AudioFormat::Symphonia => decode_symphonia(path),
+        AudioFormat::FfmpegOnly | AudioFormat::Unknown => {
+            // اول تلاش با symphonia (probing محتوایی، نه پسوندی)
+            match decode_symphonia(path) {
+                Ok(d) => Ok(d),
+                // فولدبک به ffmpeg فقط برای کانتینرهای ویدیویی
+                Err(_) => decode_with_ffmpeg(path),
+            }
+        }
     }
 }
 
@@ -98,63 +127,158 @@ fn decode_wav(path: &Path) -> Result<DecodedAudio> {
     })
 }
 
-/// دیکود با ffmpeg (MP3/M4A/MP4/...) — خروجی PCM f32le 16k mono
-fn decode_with_ffmpeg(path: &Path) -> Result<DecodedAudio> {
-    // پیدا کردن ffmpeg
-    let ffmpeg = find_ffmpeg()?;
-    let raw = run_ffmpeg_to_pcm(&ffmpeg, path)?;
+/// دیکود با symphonia (MP3/M4A/MP4/FLAC/OGG/OPUS/AAC) — کاملاً داخلی
+fn decode_symphonia(path: &Path) -> Result<DecodedAudio> {
+    use symphonia::core::audio::SampleBuffer;
+    use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};
+    use symphonia::core::formats::FormatOptions;
+    use symphonia::core::io::MediaSourceStream;
+    use symphonia::core::meta::MetadataOptions;
+    use symphonia::core::probe::Hint;
 
-    // تفسار f32le
-    let samples: Vec<f32> = raw
-        .chunks_exact(4)
-        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
-        .collect();
+    let src = std::fs::File::open(path)
+        .map_err(|e| Error::Audio(format!("بازکردن فایل شکست خورد: {}", e)))?;
+    let mss = MediaSourceStream::new(Box::new(src), Default::default());
 
-    let duration_ms = (samples.len() as f64 / 16_000.0 * 1000.0) as i64;
+    let mut hint = Hint::new();
+    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+        hint.with_extension(ext);
+    }
+
+    let probed = symphonia::default::get_probe()
+        .format(&hint, mss, &FormatOptions::default(), &MetadataOptions::default())
+        .map_err(|e| Error::Audio(format!(
+            "تشخیص/بازکردن فرمت شکست خورد: {}{}",
+            e,
+            ffmpeg_hint(path)
+        )))?;
+
+    let mut format = probed.format;
+    let track = format
+        tracks()
+        .iter()
+        .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
+        .ok_or_else(|| Error::Audio("هیچ مسیر صوتی در فایل پیدا نشد.".into()))?;
+
+    let track_id = track.id;
+    let src_rate = track.codec_params.sample_rate.unwrap_or(48_000);
+    let src_channels = track
+        .codec_params
+        .channels
+        .map(|c| c.count())
+        .unwrap_or(1)
+        .max(1);
+
+    let mut decoder = symphonia::default::get_codecs()
+        .make(&track.codec_params, &DecoderOptions::default())
+        .map_err(|e| Error::Audio(format!("ساخت دکودر شکست خورد: {}", e)))?;
+
+    let mut samples: Vec<f32> = Vec::new();
+    let mut decoded_buf: Option<SampleBuffer<f32>> = None;
+
+    loop {
+        let packet = match format.next_packet() {
+            Ok(p) => p,
+            Err(symphonia::core::errors::Error::IoError(ref e))
+                if e.kind() == std::io::ErrorKind::UnexpectedEof =>
+            {
+                break; // پایان فایل
+            }
+            Err(symphonia::core::errors::Error::ResetRequired) => {
+                // کانتینرهای segmented (ogg chain) — دکودر را ادامه می‌دهیم
+                continue;
+            }
+            Err(e) => {
+                return Err(Error::Audio(format!("خواندن فایل شکست خورد: {}", e)));
+            }
+        };
+        if packet.track_id() != track_id {
+            continue;
+        }
+        match decoder.decode(&packet) {
+            Ok(decoded) => {
+                let spec = *decoded.spec();
+                let frames = decoded.capacity() as u64 * spec.channels.count() as u64;
+                if decoded_buf.is_none() {
+                    decoded_buf = Some(SampleBuffer::<f32>::new(
+                        decoded.capacity() as u64 * spec.channels.count() as u64,
+                        spec,
+                    ));
+                }
+                if let Some(buf) = decoded_buf.as_mut() {
+                    buf.copy_interleaved_ref(decoded);
+                    // نمونه‌های interleaved → جمع کانال‌ها به mono
+                    let ch = spec.channels.count().max(1);
+                    for frame in buf.samples().chunks(ch) {
+                        let mut sum = 0.0f32;
+                        for s in frame {
+                            sum += *s;
+                        }
+                        samples.push(sum / ch as f32);
+                    }
+                }
+                let _ = frames;
+            }
+            Err(symphonia::core::errors::Error::DecodeError(_)) => {
+                continue; // فریم خراب → رد کن و ادامه بده
+            }
+            Err(symphonia::core::errors::Error::IoError(ref e))
+                if e.kind() == std::io::ErrorKind::UnexpectedEof =>
+            {
+                break;
+            }
+            Err(e) => {
+                return Err(Error::Audio(format!("دیکود شکست خورد: {}", e)));
+            }
+        }
+    }
+
+    if samples.is_empty() {
+        return Err(Error::Audio(
+            "هیچ صدا از فایل استخراج نشد؛ ممکن است فایل فقط ویدیو بدون مسیر صوتی باشد.".into(),
+        ));
+    }
+
+    // نرمال‌سازی نمونه‌های خارج از بازه (برخی دکودرها i16→f32 با مقیاس متفاوت)
+    let peak = samples.iter().fold(0.0f32, |a, &b| a.max(b.abs()));
+    if peak > 1.5 {
+        // احتمالاً مقیاس i16 خام است
+        for s in samples.iter_mut() {
+            *s /= 32_768.0;
+        }
+    }
+
+    let out = if src_rate != 16_000 {
+        super::resample::linear_resample(&samples, src_rate, 16_000)
+    } else {
+        samples
+    };
+    let _ = src_channels;
+
+    let duration_ms = (out.len() as f64 / 16_000.0 * 1000.0) as i64;
     Ok(DecodedAudio {
-        samples,
+        samples: out,
         sample_rate: 16_000,
         duration_ms,
     })
 }
 
-fn find_ffmpeg() -> Result<std::path::PathBuf> {
-    // ۱) کنار فایل اجرایی برنامه
-    if let Ok(exe) = std::env::current_exe() {
-        let side = exe
-            .parent()
-            .map(|p| p.join("ffmpeg.exe"))
-            .filter(|p| p.exists());
-        if let Some(p) = side {
-            return Ok(p);
-        }
-    }
-    // ۲) مسیر PATH
-    for name in ["ffmpeg", "ffmpeg.exe"] {
-        if let Ok(out) = Command::new(name)
-            .arg("-version")
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status()
-        {
-            if out.success() {
-                return Ok(std::path::PathBuf::from(name));
-            }
-        }
-    }
-    Err(Error::Audio(
-        "ffmpeg یافت نشد. برای پشتیبانی از MP3/MP4/M4A ffmpeg را نصب کنید یا فایل WAV بدهید.".into(),
-    ))
+/// پیام راهنمای نصب ffmpeg فقط برای فرمت‌های ویدیویی خاص
+fn ffmpeg_hint(_path: &Path) -> &'static str {
+    ""
 }
 
-fn run_ffmpeg_to_pcm(ffmpeg: &Path, input: &Path) -> Result<Vec<u8>> {
+/// دیکود با ffmpeg (MKV/WEBM/AVI/...) — خروجی PCM f32le 16k mono
+fn decode_with_ffmpeg(path: &Path) -> Result<DecodedAudio> {
+    use std::process::Command;
+
+    let ffmpeg = find_ffmpeg()?;
     let out = Command::new(ffmpeg)
         .args([
             "-i",
-            input
-                .to_str()
+            path.to_str()
                 .ok_or_else(|| Error::InvalidInput("مسیر فایل نامعتبر است".into()))?,
-            "-vn", // حذف ویدیو
+            "-vn",
             "-ac",
             "1",
             "-ar",
@@ -167,7 +291,7 @@ fn run_ffmpeg_to_pcm(ffmpeg: &Path, input: &Path) -> Result<Vec<u8>> {
             "pipe:1",
         ])
         .output()
-        .map_err(|e| Error::Audio(format!("اجرای ffmpeg: {}", e)))?;
+        .map_err(|_| Error::Audio(NO_FFMPEG_MSG))?;
 
     if !out.status.success() && out.stdout.is_empty() {
         let err = String::from_utf8_lossy(&out.stderr);
@@ -176,7 +300,51 @@ fn run_ffmpeg_to_pcm(ffmpeg: &Path, input: &Path) -> Result<Vec<u8>> {
             err.chars().take(300).collect::<String>()
         )));
     }
-    Ok(out.stdout)
+    if out.stdout.is_empty() {
+        return Err(Error::Audio(NO_FFMPEG_MSG_SHORT));
+    }
+
+    let samples: Vec<f32> = out
+        .stdout
+        .chunks_exact(4)
+        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .collect();
+
+    let duration_ms = (samples.len() as f64 / 16_000.0 * 1000.0) as i64;
+    Ok(DecodedAudio {
+        samples,
+        sample_rate: 16_000,
+        duration_ms,
+    })
+}
+
+const NO_FFMPEG_MSG: &str = "این فرمت (MKV/WEBM/AVI/…) نیاز به ffmpeg دارد. ffmpeg را نصب کنید یا فایل را به MP4/M4A/MP3 تبدیل کنید. راهنما: winget install Gyan.FFmpeg";
+const NO_FFMPEG_MSG_SHORT: &str = "از این فایل صدا استخراج نشد؛ فایل را به MP4/MP3 تبدیل کنید یا ffmpeg نصب کنید.";
+
+fn find_ffmpeg() -> Result<std::path::PathBuf> {
+    use std::process::Command;
+    if let Ok(exe) = std::env::current_exe() {
+        let side = exe
+            .parent()
+            .map(|p| p.join("ffmpeg.exe"))
+            .filter(|p| p.exists());
+        if let Some(p) = side {
+            return Ok(p);
+        }
+    }
+    for name in ["ffmpeg", "ffmpeg.exe"] {
+        if let Ok(out) = Command::new(name)
+            .arg("-version")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+        {
+            if out.success() {
+                return Ok(std::path::PathBuf::from(name));
+            }
+        }
+    }
+    Err(Error::Audio(NO_FFMPEG_MSG))
 }
 
 /// میانگین کانال‌ها → mono
@@ -209,7 +377,6 @@ mod tests {
 
     #[test]
     fn wav_roundtrip() {
-        // ساخت WAV موقت ۱ ثانیه سکوت 44.1kHz و دیکود آن
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("t.wav");
         let spec = hound::WavSpec {
@@ -226,5 +393,22 @@ mod tests {
         let d = decode_file(&path).unwrap();
         assert_eq!(d.sample_rate, 16_000);
         assert!((d.samples.len() as i64 - 16_000).abs() < 200);
+    }
+
+    #[test]
+    fn format_detection() {
+        use std::path::PathBuf;
+        assert_eq!(detect_format(&PathBuf::from("a.wav")), AudioFormat::Wav);
+        assert_eq!(detect_format(&PathBuf::from("a.MP3")), AudioFormat::Symphonia);
+        assert_eq!(detect_format(&PathBuf::from("a.m4a")), AudioFormat::Symphonia);
+        assert_eq!(detect_format(&PathBuf::from("a.mp4")), AudioFormat::Symphonia);
+        assert_eq!(detect_format(&PathBuf::from("a.mkv")), AudioFormat::FfmpegOnly);
+        assert_eq!(detect_format(&PathBuf::from("a.xyz")), AudioFormat::Unknown);
+    }
+
+    #[test]
+    fn missing_file_err() {
+        let e = decode_file(Path::new("/nonexistent/file.mp3")).unwrap_err();
+        assert!(e.to_string().contains("یافت نشد"));
     }
 }

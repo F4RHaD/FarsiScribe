@@ -574,3 +574,34 @@ kbd {
   font-size: 12px;
   font-family: inherit;
 }
+
+/* ─── سخت‌افزار (SettingsPanel) ─── */
+.hw-box {
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: rgba(99, 102, 241, 0.04);
+}
+.hw-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 13.5px;
+}
+.hw-row .lbl {
+  color: var(--text-dim, #64748b);
+  min-width: 170px;
+}
+.progress-fill.paused {
+  opacity: 0.45;
+  background: linear-gradient(90deg, #f59e0b, #d97706);
+}
+.btn.danger {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+.btn.danger:hover {
+  background: #fecaca;
+}

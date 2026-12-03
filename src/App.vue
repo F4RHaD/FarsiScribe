@@ -45,6 +45,10 @@ const rulesOpts = ref<RulesOptions>({
 });
 
 const selectedModel = ref("large-v3");
+const useGpu = ref((localStorage.getItem("farsiscribe:useGpu") ?? "true") === "true");
+function onGpuChange(v: boolean) {
+  useGpu.value = v;
+}
 
 // ─── Models ───
 interface ModelInfo {
@@ -266,6 +270,7 @@ function fmtDuration(ms: number): string {
           v-if="tab === 'file'"
           :rules-opts="rulesOpts"
           :model-id="selectedModel"
+          :use-gpu="useGpu"
           :busy="busy"
           @started="busy = true"
           @done="(r) => {
@@ -282,6 +287,7 @@ function fmtDuration(ms: number): string {
           v-if="tab === 'live'"
           :rules-opts="rulesOpts"
           :model-id="selectedModel"
+          :use-gpu="useGpu"
           @transcript="(r) => (transcript = r)"
           @error="(e) => showToast(e, true)"
         />
@@ -294,7 +300,7 @@ function fmtDuration(ms: number): string {
           @toast="(m) => showToast(m)"
         />
 
-        <SettingsPanel v-if="tab === 'settings'" v-model:opts="rulesOpts" />
+        <SettingsPanel v-if="tab === 'settings'" v-model:opts="rulesOpts" @gpu-change="onGpuChange" />
 
         <!-- نمایش متن -->
         <div v-if="transcript" class="card" style="margin-top: 4px">
@@ -321,6 +327,8 @@ function fmtDuration(ms: number): string {
       <span>شیوه‌نامه: GoTranscript فارسی</span>
       <span>|</span>
       <span>مدل: {{ selectedModel }}</span>
+      <span>|</span>
+      <span>پردازش: {{ useGpu ? "GPU" : "CPU" }}</span>
       <span style="flex: 1"></span>
       <span>FarsiScribe v0.1</span>
     </footer>
