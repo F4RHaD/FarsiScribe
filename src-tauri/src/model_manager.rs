@@ -33,10 +33,17 @@ pub const MODELS: &[ModelInfo] = &[
     ModelInfo { id: "large-v3-turbo", label: "Large-v3 Turbo", size_mb: 1600, desc: "نسخهٔ سریع‌شدهٔ large-v3 با دقت نزدیک به آن", url: "" },
     ModelInfo {
         id: "persian-turbo",
-        label: "فارسی تیون‌شده (پیشنهادی 🇮🇷)",
+        label: "فارسی تیون‌شده — q5_0 (پیشنهادی 🇮🇷)",
         size_mb: 574,
-        desc: "فاین‌تیون فارسی روی large-v3-turbo (givia) — بهترین دقت فارسی در whisper.cpp",
+        desc: "فاین‌تیون فارسی large-v3-turbo — کم‌حجم (۵۷۴MB) و سریع",
         url: "https://huggingface.co/pejmans21/whisper-large-v3-turbo-persian-ggml/resolve/main/ggml-large-v3-turbo-persian-q5_0.bin",
+    },
+    ModelInfo {
+        id: "persian-turbo-f16",
+        label: "فارسی تیون‌شده — کامل f16 (دقیق‌ترین 🇮🇷)",
+        size_mb: 1620,
+        desc: "همان فاین‌تیون فارسی در کیفیت کامل (۱.۶GB) — بالاترین دقت فارسی",
+        url: "https://huggingface.co/givia/whisper-large-v3-turbo-persian/resolve/main/ggml-persian-v3-turbo.bin",
     },
 ];
 

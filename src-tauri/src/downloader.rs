@@ -192,22 +192,20 @@ pub fn download_file(
 
     // ۳) محدودهٔ هر بخش
     let part_size = total / parts as u64;
-    let part_ranges: Vec<(u64, u64)> = (0..parts)
+    let part_ranges: Vec<(u32, u64, u64)> = (0..parts)
         .map(|i| {
             let start = i as u64 * part_size;
             let end = if i == parts - 1 { total - 1 } else { start + part_size - 1 };
-            (start, end)
+            (i, start, end)
         })
         .collect();
 
     // بایت‌های از قبل کامل‌شده
     let already: u64 = part_ranges
         .iter()
-        .enumerate()
-        .map(|(i, (s, e))| {
+        .map(|&(i, s, e)| {
             let need = e - s + 1;
-            let d = state.done.get(&(i as u32)).copied().unwrap_or(0).min(need);
-            d
+            state.done.get(&i).copied().unwrap_or(0).min(need)
         })
         .sum();
     control.downloaded.store(already, Ordering::Relaxed);
@@ -215,8 +213,7 @@ pub fn download_file(
     // ۴) دانلود بخش‌ها در نخ‌های موازی
     let state_lock = Arc::new(parking_lot::Mutex::new(state));
     let mut handles = Vec::new();
-    for (i, (start, end)) in part_ranges.iter().enumerate() {
-        let i = i as u32;
+    for &(i, start, end) in part_ranges.iter() {
         let need = end - start + 1;
         let done = state_lock.lock().done.get(&i).copied().unwrap_or(0).min(need);
         if done >= need {

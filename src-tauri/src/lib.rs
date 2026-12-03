@@ -450,7 +450,7 @@ fn gpu_info() -> serde_json::Value {
     #[cfg(not(windows))]
     {
         if let Ok(out) = std::process::Command::new("sh")
-            .args(["-c", "lspci | grep -i 'vga\|3d' | head -1 | sed 's/.*: //'"])
+            .args(["-c", r"lspci | grep -i 'vga\|3d' | head -1 | sed 's/.*: //'"])
             .output()
         {
             if out.status.success() {

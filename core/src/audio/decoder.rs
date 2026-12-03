@@ -42,6 +42,7 @@ pub fn detect_format(path: &Path) -> AudioFormat {
 }
 
 /// خروجی دیکود: نمونه‌های mono f32 در [-1, 1] با فرکانس ۱۶kHz
+#[derive(Debug)]
 pub struct DecodedAudio {
     pub samples: Vec<f32>,
     pub sample_rate: u32,
@@ -155,7 +156,7 @@ fn decode_symphonia(path: &Path) -> Result<DecodedAudio> {
 
     let mut format = probed.format;
     let track = format
-        tracks()
+        .tracks()
         .iter()
         .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
         .ok_or_else(|| Error::Audio("هیچ مسیر صوتی در فایل پیدا نشد.".into()))?;
@@ -291,7 +292,7 @@ fn decode_with_ffmpeg(path: &Path) -> Result<DecodedAudio> {
             "pipe:1",
         ])
         .output()
-        .map_err(|_| Error::Audio(NO_FFMPEG_MSG))?;
+        .map_err(|_| Error::Audio(NO_FFMPEG_MSG.to_string()))?;
 
     if !out.status.success() && out.stdout.is_empty() {
         let err = String::from_utf8_lossy(&out.stderr);
@@ -301,7 +302,7 @@ fn decode_with_ffmpeg(path: &Path) -> Result<DecodedAudio> {
         )));
     }
     if out.stdout.is_empty() {
-        return Err(Error::Audio(NO_FFMPEG_MSG_SHORT));
+        return Err(Error::Audio(NO_FFMPEG_MSG_SHORT.to_string()));
     }
 
     let samples: Vec<f32> = out
@@ -344,7 +345,7 @@ fn find_ffmpeg() -> Result<std::path::PathBuf> {
             }
         }
     }
-    Err(Error::Audio(NO_FFMPEG_MSG))
+    Err(Error::Audio(NO_FFMPEG_MSG.to_string()))
 }
 
 /// میانگین کانال‌ها → mono
