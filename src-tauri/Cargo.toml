@@ -1,6 +1,6 @@
 [package]
 name = "farsiscribe"
-version = "0.1.2"
+version = "0.1.3"
 description = "FarsiScribe — تبدیل گفتار فارسی به متن، آفلاین و دقیق، طبق شیوه‌نامهٔ GoTranscript"
 authors = ["FarsiScribe"]
 edition = "2021"

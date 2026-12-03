@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>آموزش دانلود دستی مدل — فارسی‌اسکرایب</title>
+<style>
+  @font-face {
+    font-family: 'Vazirmatn';
+    src: url('../fonts/Vazirmatn-Regular.ttf') format('truetype');
+    font-weight: 400;
+  }
+  @font-face {
+    font-family: 'Vazirmatn';
+    src: url('../fonts/Vazirmatn-Bold.ttf') format('truetype');
+    font-weight: 700;
+  }
+  @font-face {
+    font-family: 'Vazirmatn';
+    src: url('../fonts/Vazirmatn-Medium.ttf') format('truetype');
+    font-weight: 500;
+  }
+  @page {
+    size: A4;
+    margin: 18mm 16mm 20mm 16mm;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #f8fafc;
+  }
+  body {
+    font-family: 'Vazirmatn', sans-serif;
+    direction: rtl;
+    color: #1e293b;
+    font-size: 11.5pt;
+    line-height: 1.9;
+  }
+  .cover {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 60%, #155e75 100%);
+    color: #fff;
+    padding: 48px 40px 40px;
+    border-radius: 14px;
+    margin-bottom: 26px;
+    page-break-after: always;
+    min-height: 210mm;
+    box-sizing: border-box;
+    position: relative;
+  }
+  .cover .badge {
+    display: inline-block;
+    background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 999px;
+    padding: 4px 16px;
+    font-size: 10.5pt;
+    margin-bottom: 26px;
+  }
+  .cover h1 {
+    font-size: 27pt;
+    font-weight: 700;
+    margin: 0 0 14px;
+    line-height: 1.5;
+  }
+  .cover .sub {
+    font-size: 13pt;
+    color: #cbd5e1;
+    margin: 0 0 40px;
+    line-height: 2;
+  }
+  .cover .meta {
+    position: absolute;
+    bottom: 40px;
+    right: 40px;
+    left: 40px;
+    display: flex;
+    justify-content: space-between;
+    color: #94a3b8;
+    font-size: 10pt;
+    border-top: 1px solid rgba(255,255,255,0.15);
+    padding-top: 16px;
+  }
+  .toc {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 22px 26px;
+    margin-bottom: 26px;
+  }
+  .toc h2 { margin: 0 0 10px; font-size: 14pt; color: #0f172a; }
+  .toc ol { margin: 0; padding-right: 20px; color: #334155; }
+  .toc li { margin-bottom: 4px; }
+  h2.section {
+    font-size: 15.5pt;
+    color: #0f172a;
+    border-right: 5px solid #0891b2;
+    padding-right: 12px;
+    margin: 26px 0 12px;
+    page-break-after: avoid;
+  }
+  p { margin: 0 0 10px; text-align: justify; }
+  .step {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin: 14px 0;
+    page-break-inside: avoid;
+  }
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #0891b2;
+    color: #fff;
+    font-weight: 700;
+    font-size: 13pt;
+    margin-left: 10px;
+    flex-shrink: 0;
+  }
+  .step-title {
+    display: flex;
+    align-items: center;
+    font-size: 12.5pt;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 8px;
+  }
+  .tip {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 10px;
+    padding: 10px 16px;
+    margin: 10px 0;
+    font-size: 10.5pt;
+    color: #14532d;
+    page-break-inside: avoid;
+  }
+  .warn {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    padding: 10px 16px;
+    margin: 10px 0;
+    font-size: 10.5pt;
+    color: #7f1d1d;
+    page-break-inside: avoid;
+  }
+  .url {
+    direction: ltr;
+    text-align: left;
+    font-family: 'Courier New', monospace;
+    font-size: 9pt;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 8px 12px;
+    word-break: break-all;
+    margin: 8px 0;
+    color: #0f172a;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 10pt;
+    page-break-inside: avoid;
+  }
+  th, td {
+    border: 1px solid #e2e8f0;
+    padding: 7px 10px;
+    text-align: right;
+  }
+  th { background: #f1f5f9; color: #0f172a; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  code {
+    direction: ltr;
+    unicode-bidi: embed;
+    font-family: 'Courier New', monospace;
+    background: #f1f5f9;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 9.5pt;
+    color: #b91c1c;
+  }
+  ul.clean { margin: 6px 0; padding-right: 22px; }
+  ul.clean li { margin-bottom: 5px; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════ جلد ═══════════ -->
+<div class="cover">
+  <div class="badge">فارسی‌اسکرایب — راهنمای کاربر</div>
+  <h1>آموزش دانلود دستی مدل<br/>و جایگذاری در برنامه</h1>
+  <p class="sub">
+    وقتی دانلود مستقیم از داخل برنامه کند است، قطع می‌شود یا اصلاً شروع نمی‌شود،
+    می‌توانید فایل مدل را خودتان با مرورگر یا دانلودمنیجر دانلود کنید و در چند ثانیه
+    داخل برنامه جایگذاری کنید. این راهنما قدم‌به‌قدم نشان می‌دهد چطور.
+  </p>
+  <div class="meta">
+    <span>نسخهٔ ۰.۱.۳ — دی ۱۴۰۵</span>
+    <span>FarsiScribe</span>
+  </div>
+</div>
+
+<!-- ═══════════ فهرست ═══════════ -->
+<div class="toc">
+  <h2>فهرست مطالب</h2>
+  <ol>
+    <li>کدام مدل را دانلود کنم؟ (جدول مقایسه)</li>
+    <li>روش اول — دانلود با مرورگر (ساده‌ترین راه)</li>
+    <li>روش دوم — دانلود با دانلودمنیجر (برای اینترنت ناپایدار)</li>
+    <li>جایگذاری مدل در برنامه (ایمپورت)</li>
+    <li>جایگذاری دستی بدون ایمپورت (کپی مستقیم)</li>
+    <li>سوال‌های پرتکرار و رفع اشکال</li>
+  </ol>
+</div>
+
+<!-- ═══════════ بخش ۱ ═══════════ -->
+<h2 class="section">۱ — کدام مدل را دانلود کنم؟</h2>
+<p>
+  برنامهٔ فارسی‌اسکرایب از مدل‌های Whisper در «فرمت GGML» استفاده می‌کند. هر مدل یک فایل
+  <code>.bin</code> است که یک‌جا دانلود می‌شود و بعد از آن ترانویسی کاملاً آفلاین انجام می‌شود.
+  برای هر مدل، لینک مستقیم دانلود در جدول زیر آمده. کافی است روی لینک راست‌کلیک کنید و
+  «Save link as» / «ذخیرهٔ پیوند به‌نحو فایل» را بزنید، یا اگر دانلودمنیجر دارید، لینک را به آن بدهید.
+</p>
+<table>
+  <tr><th>مدل</th><th>حجم</th><th>مناسب برای</th></tr>
+  <tr><td><b>فارسی تیون‌شده — q5_0</b> (پیشنهادی)</td><td>۵۷۴ مگابایت</td><td>بهترین تعادل دقت و حجم برای فارسی</td></tr>
+  <tr><td><b>فارسی تیون‌شده — کامل f16</b></td><td>۱.۶ گیگابایت</td><td>دقیق‌ترین برای فارسی (کمی کندتر)</td></tr>
+  <tr><td>Large-v3 Turbo (عمومی)</td><td>۱.۶ گیگابایت</td><td>همهٔ زبان‌ها، فارسی خوب</td></tr>
+  <tr><td>Large-v3 (عمومی)</td><td>۲.۹ گیگابایت</td><td>دقت بالای عمومی</td></tr>
+  <tr><td>Medium</td><td>۱.۵ گیگابایت</td><td>سیستم‌های ضعیف‌تر</td></tr>
+  <tr><td>Small</td><td>۴۶۶ مگابایت</td><td>سریع، دقت متوسط</td></tr>
+  <tr><td>Base / Tiny</td><td>۱۴۲ / ۷۵ مگابایت</td><td>فقط تست سریع</td></tr>
+</table>
+
+<p><b>لینک‌های مستقیم دانلود (روی هر کدام کلیک کنید یا در دانلودمنیجر بگذارید):</b></p>
+
+<div class="url">https://huggingface.co/pejmans21/whisper-large-v3-turbo-persian-ggml/resolve/main/ggml-large-v3-turbo-persian-q5_0.bin</div>
+<p>← فارسی تیون‌شده q5_0 (۵۷۴ مگابایت) — <b>پیشنهاد ما</b></p>
+
+<div class="url">https://huggingface.co/givia/whisper-large-v3-turbo-persian/resolve/main/ggml-persian-v3-turbo.bin</div>
+<p>← فارسی تیون‌شده کامل f16 (۱.۶ گیگابایت) — دقیق‌ترین گزینهٔ فارسی</p>
+
+<div class="url">https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin</div>
+<p>← Large-v3 Turbo عمومی (۱.۶ گیگابایت)</p>
+
+<div class="url">https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3.bin</div>
+<p>← Large-v3 عمومی (۲.۹ گیگابایت)</p>
+
+<div class="url">https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium.bin</div>
+<div class="url" style="margin-top:6px">https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin</div>
+<div class="url" style="margin-top:6px">https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin</div>
+<div class="url" style="margin-top:6px">https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin</div>
+<p>← مدل‌های عمومی کوچک‌تر (Medium / Small / Base / Tiny)</p>
+
+<div class="tip">
+  <b>فایل درست را می‌گیرید؟</b> اگر بعد از کلیک روی لینک، صفحه‌ای باز شد که دکمهٔ دانلود دارد،
+  روی همان دکمه کلیک کنید. حجم فایلِ در حال دانلود باید تقریباً برابر جدول بالا باشد؛
+  اگر خیلی کوچک‌تر بود (مثلاً چند کیلوبایت)، یعنی لینک اشتباه است.
+</div>
+
+<!-- ═══════════ بخش ۲ ═══════════ -->
+<h2 class="section">۲ — روش اول: دانلود با مرورگر</h2>
+<p>این ساده‌ترین راه است و برای اینترنت نسبتاً پایدار جواب می‌دهد:</p>
+
+<div class="step">
+  <div class="step-title"><span class="step-num">۱</span> لینک مدل را باز کنید</div>
+  <p>یکی از لینک‌های بخش قبل را در مرورگر (کروم/اج/فایرفاکس) باز کنید. اگر صفحهٔ پیش‌نمایش
+  HuggingFace باز شد، دکمهٔ <b>Download</b> یا آیکون فلش کنار نام فایل را بزنید.</p>
+</div>
+
+<div class="step">
+  <div class="step-title"><span class="step-num">۲</span> دانلود را کامل کنید</div>
+  <p>صبر کنید تا دانلود ۱۰۰٪ شود. فایل باید دقیقاً به حجم جدول بخش ۱ برسد. نام فایل همان
+  چیزی می‌ماند که در لینک بود (مثلاً <code>ggml-large-v3-turbo-persian-q5_0.bin</code>).</p>
+</div>
+
+<div class="step">
+  <div class="step-title"><span class="step-num">۳</span> فایل را گم نکنید</div>
+  <p>پوشهٔ <b>Downloads / دانلودها</b> ویندوز پیش‌فرض است. اگر جای دیگری ذخیره کردید، مسیرش
+  را یادداشت کنید — در بخش ۴ لازم است.</p>
+</div>
+
+<div class="warn">
+  <b>اگر دانلود وسط راه قطع شد:</b> مرورگر معمولاً از ادامهٔ دانلود (Resume) پشتیبانی می‌کند —
+  روی فلش کنار دانلود در بخش Downloads مرورگر کلیک و Resume را بزنید. اگر دوباره از صفر
+  شروع شد، سراغ روش دوم (بخش ۳) بروید.
+</div>
+
+<!-- ═══════════ بخش ۳ ═══════════ -->
+<h2 class="section">۳ — روش دوم: دانلود با دانلودمنیجر</h2>
+<p>
+  برای اینترنت ناپایدار یا فایل‌های بزرگ (مثل f16 فارسی که ۱.۶ گیگابایت است)، دانلودمنیجر
+  خیلی مطمئن‌تر از مرورگر است، چون چند کانکشن همزمان باز می‌کند، سرعت می‌گیرد و بعد از قطعی
+  از همان‌جا ادامه می‌دهد.
+</p>
+
+<div class="step">
+  <div class="step-title"><span class="step-num">۱</span> یک دانلودمنیجر نصب کنید</div>
+  <ul class="clean">
+    <li><b>Internet Download Manager (IDM)</b> — معروف‌ترین؛ دورهٔ آزمایشی ۳۰ روزه دارد.</li>
+    <li><b>Free Download Manager (FDM)</b> — رایگان و کامل؛ از سایت <code>freedownloadmanager.org</code>.</li>
+    <li><b>Motrix</b> — رایگان و متن‌باز.</li>
+  </ul>
+</div>
+
+<div class="step">
+  <div class="step-title"><span class="step-num">۲</span> لینک مدل را به آن بدهید</div>
+  <p>در دانلودمنیجر دکمهٔ <b>Add URL / افزودن لینک</b> را بزنید و لینک کامل مدل (از بخش ۱)
+  را کپی و Paste کنید. تعداد کانکشن را روی ۸ تا ۱۶ بگذارید (در IDM: Connection Type روی
+  قوی‌ترین). مسیر ذخیره را جایی بگذارید که پیدا کنید.</p>
+</div>
+
+<div class="step">
+  <div class="step-title"><span class="step-num">۳</span> دانلود را شروع کنید</div>
+  <p>اگر اینترنت قطع شد، دکمهٔ <b>Resume / ادامه</b> را بزنید — از همان نقطه ادامه می‌دهد.
+  بعد از اتمام، مطمئن شوید حجم فایل با جدول بخش ۱ می‌خواند.</p>
+</div>
+
+<!-- ═══════════ بخش ۴ ═══════════ -->
+<h2 class="section">۴ — جایگذاری مدل در برنامه (ایمپورت)</h2>
+<p>
+  حالا که فایل <code>.bin</code> را دارید، ساده‌ترین راه گذاشتن آن داخل برنامه این است:
+</p>
+
+<div class="step">
+  <div class="step-title"><span class="step-num">۱</span> برنامه را باز کنید و به «مدل‌ها» بروید</div>
+  <p>در ستون سمت راست برنامه، روی <b>🧠 مدل‌ها</b> کلیک کنید. فهرست همهٔ مدل‌ها را می‌بینید.</p>
+</div>
+
+<div class="step">
+  <div class="step-title"><span class="step-num">۲</span> مدل متناظر را پیدا کنید</div>
+  <p>مدلی که فایلش را دانلود کرده‌اید در فهرست پیدا کنید (مثلاً «فارسی تیون‌شده — q5_0»).
+  کنار آن دکمهٔ <b>📂 ایمپورت فایل</b> را بزنید.</p>
+</div>
+
+<div class="step">
+  <div class="step-title"><span class="step-num">۳</span> فایل دانلودشده را انتخاب کنید</div>
+  <p>در پنجرهٔ بازشده، به پوشهٔ دانلودها بروید و فایل <code>.bin</code> را انتخاب و Open کنید.
+  برنامه خودش فایل را بررسی (اعتبارسنجی) و به پوشهٔ مدل‌ها کپی می‌کند.</p>
+</div>
+
+<div class="step">
+  <div class="step-title"><span class="step-num">۴</span> تمام!</div>
+  <p>بعد از چند ثانیه پیام «مدل ایمپورت شد» می‌آید و کنار مدل نشان <b>دانلود شده ✓</b>
+  می‌افتد. حالا می‌توانید آن را از منوی «مدل فعال» انتخاب و ترانویسی را شروع کنید.</p>
+</div>
+
+<div class="warn">
+  <b>مهم:</b> هر فایل <code>.bin</code> را فقط برای مدل متناظرش ایمپورت کنید — یعنی فایل
+  q5_0 فارسی را با ردیف «فارسی تیون‌شده — q5_0» و فایل f16 را با ردیف «کامل f16».
+  ایمپورت فایل اشتباه، خطای اعتبارسنجی می‌دهد یا کیفیت خراب می‌شود.
+</div>
+
+<!-- ═══════════ بخش ۵ ═══════════ -->
+<h2 class="section">۵ — جایگذاری دستی (بدون ایمپورت)</h2>
+<p>
+  اگر به هر دلیلی نمی‌خواهید از دکمهٔ ایمپورت استفاده کنید، می‌توانید فایل را مستقیم در
+  پوشهٔ مدل‌های برنامه کپی کنید:
+</p>
+
+<div class="step">
+  <div class="step-title"><span class="step-num">۱</span> پوشهٔ مدل‌ها را باز کنید</div>
+  <p>در ویندوز این مسیر را در نوار آدرس Explorer کپی کنید و Enter بزنید:</p>
+  <div class="url">%LOCALAPPDATA%\FarsiScribe\models</div>
+  <p>راه دیگر: در صفحهٔ «مدل‌ها» دکمهٔ <b>📁 باز کردن پوشهٔ مدل‌ها</b> را بزنید.</p>
+</div>
+
+<div class="step">
+  <div class="step-title"><span class="step-num">۲</span> فایل را با نام درست کپی کنید</div>
+  <p>فایل دانلودشده را در این پوشه کپی کنید و نام آن را طبق جدول زیر بگذارید
+  (اگر نامش از قبل همین است، لازم نیست تغییرش دهید):</p>
+  <table>
+    <tr><th>فایلی که دانلود کردید</th><th>نام درست در پوشهٔ مدل‌ها</th></tr>
+    <tr><td>ggml-large-v3-turbo-persian-q5_0.bin</td><td>ggml-persian-turbo.bin</td></tr>
+    <tr><td>ggml-persian-v3-turbo.bin</td><td>ggml-persian-turbo-f16.bin</td></tr>
+    <tr><td>ggml-large-v3-turbo.bin</td><td>ggml-large-v3-turbo.bin</td></tr>
+    <tr><td>ggml-large-v3.bin</td><td>ggml-large-v3.bin</td></tr>
+    <tr><td>ggml-medium.bin / ggml-small.bin / …</td><td>همان نام، بدون تغییر</td></tr>
+  </table>
+</div>
+
+<div class="step">
+  <div class="step-title"><span class="step-num">۳</span> برنامه را ببندید و دوباره باز کنید</div>
+  <p>برنامه موقع اجرای دوباره پوشه را می‌خواند و کنار مدل نشان «دانلود شده ✓» می‌آید.</p>
+</div>
+
+<!-- ═══════════ بخش ۶ ═══════════ -->
+<h2 class="section">۶ — سوال‌های پرتکرار</h2>
+
+<p><b>«دانلود مستقیم از برنامه ارور می‌دهد یا روی ۰٪ می‌ماند، چرا؟»</b></p>
+<p>
+  در نسخهٔ ۰.۱.۳ دانلودر کاملاً بازنویسی شده: ۴ کانکشن موازی، توقف/ادامه و از سرگیری بعد از
+  قطعی دارد. اگر باز هم مشکل داشت (معمولاً به‌خاطر فیلترینگ یا DNS)، همان مدل را با روش همین
+  راهنما دانلود و ایمپورت کنید — نتیجه یکی است.
+</p>
+
+<p><b>«فایل را دانلود کردم ولی ایمپورت خطا می‌دهد.»</b></p>
+<ul class="clean">
+  <li>حجم فایل را با جدول بخش ۱ مقایسه کنید — اگر کمتر است، دانلود ناقص بوده؛ دوباره بگیرید.</li>
+  <li>مطمئن شوید پسوند فایل <code>.bin</code> است و نه <code>.bin.part</code> یا <code>.txt</code>
+  (بعضی مرورگرها وسط دانلود پسوند عوض می‌کنند).</li>
+  <li>فایل را برای «همان» مدل ایمپورت کنید که در بخش ۴ توضیح داده شد.</li>
+</ul>
+
+<p><b>«مدل whisper-persian-v4 (nezamisafa) چی؟ چرا نیست؟»</b></p>
+<p>
+  آن مدل فقط در فرمت PyTorch/CTranslate2 منتشر شده و فایل GGML رسمی برای whisper.cpp ندارد؛
+  برنامهٔ ما فقط فرمت GGML را می‌خواند. به‌جای آن دو مدل فارسی تیون‌شدهٔ آماده در فهرست هست
+  (q5_0 و f16) که هر دو از همان خانوادهٔ فاین‌تیون‌های فارسی large-v3-turbo هستند و در تست‌های
+  بنچمارک برای فارسی نتیجهٔ بسیار خوبی دارند.
+</p>
+
+<p><b>«فرق q5_0 و f16 چیست؟»</b></p>
+<p>
+  q5_0 نسخهٔ «فشرده‌شده» است: حجمش حدود یک‌سوم است و افت دقتش در عمل برای فارسی کم و
+  محسوس نیست. f16 نسخهٔ کامل و بدون فشرده‌سازی است — کمی دقیق‌تر ولی سه برابر حجیم‌تر و کمی
+  کندتر. اگر مطمئن نیستید، از q5_0 شروع کنید.
+</p>
+
+<p><b>«حجم فایل من با جدول نمی‌خواند!»</b></p>
+<p>
+  اعداد جدول تقریبی‌اند (گرد شده به مگابایت). اختلاف چند ده مگابایت طبیعی است؛ ولی اگر فایل
+  چند کیلوبایت یا چند صد مگابایت کمتر بود، دانلود ناقص است.
+</p>
+
+</body>
+</html>
